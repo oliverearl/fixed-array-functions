@@ -617,6 +617,15 @@ describe('from array', function (): void {
 
         expect($fixed->toArray())->toEqual(['a', 'b', 'c']);
     });
+
+    it('reindexes arrays containing string keys', function (): void {
+        expect(FixedArray::fromArray(['a' => 1, 'b' => 2])->toArray())->toBe([1, 2])
+            ->and(FixedArray::fromArray([5 => 'x', 'b' => 'y'])->toArray())->toBe(['x', 'y']);
+    });
+
+    it('still rejects negative keys when preserving keys', function (): void {
+        FixedArray::fromArray([-1 => 'a']);
+    })->throws(InvalidArgumentException::class);
 });
 
 describe('from collection', function (): void {
@@ -653,6 +662,12 @@ describe('from collection', function (): void {
         $fixed = FixedArray::fromCollection($collection, false);
 
         expect($fixed->toArray())->toEqual(['a', 'b', 'c']);
+    });
+
+    it('reindexes collections containing string keys', function (): void {
+        $fixed = FixedArray::fromCollection(collect(['a' => 1, 'b' => 2]));
+
+        expect($fixed->toArray())->toBe([1, 2]);
     });
 });
 
@@ -1527,6 +1542,25 @@ describe('avg', function (): void {
         ]);
         expect(FixedArray::avg($array, 'score'))->toBe(85);
     });
+
+    it('ignores null and non-numeric values', function (): void {
+        $array = FixedArray::fromArray([10, null, 'foo', 20]);
+        expect(FixedArray::avg($array))->toBe(15);
+    });
+
+    it('ignores items without the given property', function (): void {
+        $array = FixedArray::fromArray([(object) ['score' => 80], (object) [], (object) ['score' => 90]]);
+        expect(FixedArray::avg($array, 'score'))->toBe(85);
+    });
+
+    it('ignores non-numeric callback results', function (): void {
+        $array = FixedArray::fromArray([1, 2, 3]);
+        expect(FixedArray::avg($array, fn(int $value): ?int => $value === 2 ? null : $value * 10))->toBe(20);
+    });
+
+    it('returns null when there are no numeric values', function (): void {
+        expect(FixedArray::avg(FixedArray::fromArray([null, 'foo'])))->toBeNull();
+    });
 });
 
 describe('average', function (): void {
@@ -1555,6 +1589,11 @@ describe('min', function (): void {
         ]);
         expect(FixedArray::min($array, 'age'))->toBe(20);
     });
+
+    it('compares the results of a closure', function (): void {
+        $array = FixedArray::fromArray([2, 3, 1]);
+        expect(FixedArray::min($array, fn(int $value): int => -$value))->toBe(-3);
+    });
 });
 
 describe('max', function (): void {
@@ -1574,6 +1613,11 @@ describe('max', function (): void {
             (object) ['count' => 200],
         ]);
         expect(FixedArray::max($array, 'count'))->toBe(200);
+    });
+
+    it('compares the results of a closure', function (): void {
+        $array = FixedArray::fromArray([2, 3, 1]);
+        expect(FixedArray::max($array, fn(int $value): int => -$value))->toBe(-1);
     });
 });
 
@@ -1705,6 +1749,11 @@ describe('join', function (): void {
         $array = FixedArray::create(0);
         expect(FixedArray::join($array, ','))->toBe('');
     });
+
+    it('treats null and non-stringable values as empty strings', function (): void {
+        $array = FixedArray::fromArray(['a', null, ['nested'], 'b']);
+        expect(FixedArray::join($array, ','))->toBe('a,,,b');
+    });
 });
 
 describe('implode', function (): void {
@@ -1830,5 +1879,16 @@ describe('unless', function (): void {
         );
 
         expect($result->toArray())->toEqual([1]);
+    });
+
+    it('executes default when condition is true', function (): void {
+        $result = FixedArray::unless(
+            FixedArray::fromArray([1]),
+            true,
+            fn(SplFixedArray $arr): SplFixedArray => FixedArray::push($arr, 2),
+            fn(SplFixedArray $arr): SplFixedArray => FixedArray::push($arr, 3),
+        );
+
+        expect($result->toArray())->toEqual([1, 3]);
     });
 });

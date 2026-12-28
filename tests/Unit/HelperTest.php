@@ -15,3 +15,9 @@ it('can create a fixed array from a helper function', function (): void {
         ->toBeInstanceOf(FixedArrayable::class)
         ->and($fixedArray->toArray())->toEqual([1, 2, 3]);
 });
+
+it('does not redeclare the helper function when it already exists', function (): void {
+    require __DIR__ . '/../../src/helpers.php';
+
+    expect(function_exists('fixedArray'))->toBeTrue();
+});

@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Petrobolos\FixedArray;
 
+use Generator;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Petrobolos\FixedArray\Fluent\FixedArrayable;
@@ -294,6 +295,7 @@ class FixedArray
 
     /**
      * Import a PHP array into a fixed array.
+     * Fixed arrays only support integer keys, so arrays containing string keys are always reindexed.
      *
      * @param array<mixed, mixed> $array
      *
@@ -301,11 +303,16 @@ class FixedArray
      */
     public static function fromArray(array $array, bool $preserveKeys = true): SplFixedArray
     {
+        if ($preserveKeys && ! array_is_list($array)) {
+            $preserveKeys = ! array_any($array, static fn(mixed $value, int|string $key): bool => is_string($key));
+        }
+
         return SplFixedArray::fromArray($array, $preserveKeys);
     }
 
     /**
      * Import a collection into a fixed array.
+     * Fixed arrays only support integer keys, so collections containing string keys are always reindexed.
      *
      * @param \Illuminate\Support\Collection<int|string, mixed> $collection
      *
@@ -313,7 +320,7 @@ class FixedArray
      */
     public static function fromCollection(Collection $collection, bool $preserveKeys = true): SplFixedArray
     {
-        return SplFixedArray::fromArray($collection->toArray(), $preserveKeys);
+        return self::fromArray($collection->toArray(), $preserveKeys);
     }
 
     /**
@@ -771,40 +778,10 @@ class FixedArray
      */
     public static function sum(SplFixedArray $array, callable|string|null $callback = null): int|float
     {
-        if ($callback === null) {
-            $sum = 0;
-            foreach ($array as $value) {
-                if (is_numeric($value)) {
-                    $sum += $value;
-                }
-            }
-
-            return $sum;
-        }
-
-        if (is_string($callback)) {
-            // Support property access like Collection
-            $sum = 0;
-            foreach ($array as $value) {
-                if (is_object($value) && property_exists($value, $callback)) {
-                    /** @phpstan-ignore-next-line property.dynamicName */
-                    $val = $value->{$callback};
-                    if (is_numeric($val)) {
-                        $sum += $val;
-                    }
-                }
-            }
-
-            return $sum;
-        }
-
         $sum = 0;
-        foreach ($array as $value) {
-            $result = $callback($value);
-            /** @phpstan-ignore-next-line function.alreadyNarrowedType */
-            if (is_numeric($result)) {
-                $sum += $result;
-            }
+
+        foreach (self::numericValues($array, $callback) as $value) {
+            $sum += $value;
         }
 
         return $sum;
@@ -812,19 +789,22 @@ class FixedArray
 
     /**
      * Calculate the average of all numeric values in the array.
+     * Null and non-numeric values are ignored. Returns null if there are no numeric values.
      *
      * @param \SplFixedArray<mixed> $array
      * @param (callable(mixed $value): (int|float))|string|null $callback
      */
     public static function avg(SplFixedArray $array, callable|string|null $callback = null): int|float|null
     {
-        $count = self::count($array);
+        $sum = 0;
+        $count = 0;
 
-        if ($count === 0) {
-            return null;
+        foreach (self::numericValues($array, $callback) as $value) {
+            $sum += $value;
+            $count++;
         }
 
-        return self::sum($array, $callback) / $count;
+        return $count === 0 ? null : $sum / $count;
     }
 
     /**
@@ -1205,5 +1185,30 @@ class FixedArray
         }
 
         return $array;
+    }
+
+    /**
+     * Yield the numeric values of an array, optionally resolved through a callback or property name.
+     *
+     * @param \SplFixedArray<mixed> $array
+     * @param (callable(mixed $value): (int|float))|string|null $callback
+     *
+     * @return \Generator<int, int|float|numeric-string>
+     */
+    private static function numericValues(SplFixedArray $array, callable|string|null $callback): Generator
+    {
+        foreach ($array as $value) {
+            if (is_string($callback)) {
+                // Support property access like Collection
+                /** @phpstan-ignore-next-line property.dynamicName */
+                $value = is_object($value) && property_exists($value, $callback) ? $value->{$callback} : null;
+            } elseif ($callback !== null) {
+                $value = $callback($value);
+            }
+
+            if (is_numeric($value)) {
+                yield $value;
+            }
+        }
     }
 }

@@ -527,6 +527,13 @@ describe('fluency', function (): void {
         });
     });
 
+    describe('filter', function (): void {
+        it('keeps only items that pass test', function (): void {
+            $result = $this->fluent->filter(fn(int $v): bool => $v % 2 === 0);
+            expect($result->toArray())->toEqual([2, 4]);
+        });
+    });
+
     describe('reject', function (): void {
         it('filters out items that pass test', function (): void {
             $result = $this->fluent->reject(fn(int $v): bool => $v % 2 === 0);

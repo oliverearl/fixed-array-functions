@@ -74,7 +74,7 @@
                 "Petrobolos\\FixedArray\\Providers\\FixedArrayServiceProvider"
             ],
             "aliases": {
-                "FixedArray": "Petrobolos\\FixedArrayFunctions\\Facades\\FixedArray"
+                "FixedArray": "Petrobolos\\FixedArray\\Facades\\FixedArray"
             }
         }
     },
