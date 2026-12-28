@@ -33,12 +33,12 @@ home. Provide it an SplFixedArray to get started, or a standard array or collect
 converted.
 
 ```php
-use Petrobolos\FixedArray\FixedArrayable;
+use Petrobolos\FixedArray\Fluent\FixedArrayable;
 
 // Create using various methods
-$array = new FixedArrayable([1, 2, 3]);
+$array = FixedArrayable::make([1, 2, 3]);
 $array = fixedArray([1, 2, 3]);  // Helper function
-$array = FixedArrayable::fromCollection(collect([1, 2, 3]));
+$array = FixedArrayable::make(collect([1, 2, 3]));
 
 // Chain methods just like Laravel Collections
 $result = fixedArray([1, 2, 3, 4, 5, 6])

@@ -17,7 +17,7 @@ jobs:
       fail-fast: true
       matrix:
         os: [ubuntu-latest]
-        php: [8.4, 8.5]
+        php: [8.4, 8.5, 8.6]
         laravel: [13.*, 12.*]
         stability: [prefer-stable]
         include:
@@ -25,6 +25,11 @@ jobs:
             testbench: 11.*
           - laravel: 12.*
             testbench: 10.*
+          # Laravel 12 is limited to Pest 4, whose ParaTest dependency caps PHP at 8.5.
+          # Only the dev tooling is affected, so ignore PHP upper bounds for this job.
+          - php: 8.6
+            laravel: 12.*
+            composer-flags: --ignore-platform-req=php+
 
     name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }}
 
@@ -47,7 +52,7 @@ jobs:
       - name: Install dependencies
         run: |
           composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update
-          composer update --${{ matrix.stability }} --prefer-dist --no-interaction
+          composer update --${{ matrix.stability }} --prefer-dist --no-interaction ${{ matrix.composer-flags }}
 
       - name: List Installed Dependencies
         run: composer show -D
